@@ -10,7 +10,7 @@
   const keywordSetList = byId('keyword-set-list');
   const searchResults = byId('search-results');
   const playerPanel = byId('player-panel');
-  const videoPlayer = byId('video-player');
+  let activeResult;
 
   let currentVideos = [];
   let currentTasks = [];
@@ -19,7 +19,7 @@
   let pollRequested = false;
   let pollEmptyChecks = 0;
   let pollErrors = 0;
-  let playbackToken = 0;
+
   let refreshFailureVisible = false;
 
   const STATUS_LABELS = Object.freeze({
@@ -471,8 +471,9 @@
       const playButton = document.createElement('button');
       playButton.type = 'button';
       playButton.className = 'button button-small button-secondary';
-      playButton.textContent = hasTimestamp ? '定位播放' : '从头播放';
+      playButton.textContent = hasTimestamp ? '定位转写' : '查看转写';
       playButton.addEventListener('click', () => {
+        activeResult = playButton;
         openVideo(result.video_id, result.file_name, startMs);
       });
       footer.append(timestamp, playButton);
@@ -486,43 +487,32 @@
       setMessage(byId('search-message'), '该检索结果缺少视频编号，无法打开视频。', 'error');
       return;
     }
-    const token = ++playbackToken;
     playerPanel.hidden = false;
-    byId('player-title').textContent = fileName || `视频 ${videoId}`;
-    byId('player-note').textContent = startMs === null
-      ? '网页示例没有原视频文件。'
-      : `网页示例没有原视频，这段转写位于 ${formatTimestamp(startMs)}。`;
-    videoPlayer.pause();
-    videoPlayer.removeAttribute('src');
-    videoPlayer.load();
-    playerPanel.scrollIntoView({ behavior: 'smooth', block: 'center' });
-
-    let metadataHandled = false;
-    const onMetadata = () => {
-      if (token !== playbackToken || metadataHandled) return;
-      metadataHandled = true;
-      if (startMs !== null) {
-        const seconds = Number(startMs) / 1000;
-        if (Number.isFinite(videoPlayer.duration) && seconds > videoPlayer.duration) {
-          byId('player-note').textContent = '转写时间戳超出视频时长，未执行定位。';
-          return;
-        }
-        videoPlayer.currentTime = seconds;
-      }
-      const playPromise = videoPlayer.play();
-      if (playPromise && typeof playPromise.catch === 'function') {
-        playPromise.catch(() => {
-          if (token === playbackToken) byId('player-note').textContent += ' 请使用播放器控件开始播放。';
-        });
-      }
-    };
-    const onPlayerError = () => {
-      if (token === playbackToken) byId('player-note').textContent = '无法读取该视频文件；请确认索引记录和本地文件仍可用。';
-    };
-    videoPlayer.addEventListener('loadedmetadata', onMetadata, { once: true });
-    videoPlayer.addEventListener('error', onPlayerError, { once: true });
-    if (videoPlayer.readyState >= 1) onMetadata();
+    byId('player-title').textContent = fileName || '转写时间线';
+    byId('player-note').textContent = '网页演示仅展示同一视频的转写片段，原视频可在本机版播放。';
+    const clips = db.clips.filter(clip => String(clip.video_id) === String(videoId))
+      .sort((a, b) => a.start_ms - b.start_ms);
+    byId('transcript-list').replaceChildren(...clips.map(clip => {
+      const current = startMs !== null && clip.start_ms === startMs;
+      const line = document.createElement(current ? 'mark' : 'p');
+      line.className = 'result-card';
+      const time = isFiniteValue(clip.start_ms) ? formatTimestamp(clip.start_ms) : '无时间戳';
+      line.textContent = (current ? '当前命中 · ' : '') + time + '　' + clip.text;
+      return line;
+    }));
+    byId('return-results').focus({ preventScroll: true });
+    playerPanel.scrollIntoView({ block: 'center' });
   }
+  byId('return-results').onclick = () => {
+    playerPanel.hidden = true;
+    if (activeResult?.isConnected) activeResult.focus();
+  };
+  byId('examples').onclick = event => {
+    if (event.target.tagName !== 'BUTTON') return;
+    byId('search-keyword-set').value = '';
+    byId('search-query').value = event.target.textContent;
+    byId('search-form').requestSubmit();
+  };
 
   function scheduleTaskPoll(delay = 1200) {
     if (pollTimer || !pollRequested) return;
@@ -707,6 +697,7 @@
 
   async function handleSearch(event) {
     event.preventDefault();
+    playerPanel.hidden = true;
     const query = byId('search-query').value.trim();
     const selectedId = byId('search-keyword-set').value;
     if (!query && !selectedId) {

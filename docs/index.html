@@ -157,6 +157,11 @@
             <button class="button button-primary search-submit" type="submit">开始检索</button>
           </div>
         </form>
+        <div id="examples">试搜转写
+          <button type="button" class="button button-small button-secondary">笔记</button>
+          <button type="button" class="button button-small button-secondary">重点</button>
+          <button type="button" class="button button-small button-secondary">负责人</button>
+        </div>
         <p id="search-message" class="inline-message" role="status" aria-live="polite"></p>
         <div id="search-results" class="results-list" aria-live="polite"></div>
         <p id="results-empty" class="empty-state">输入检索词或选择词库后，结果会显示在这里。</p>
@@ -165,14 +170,13 @@
       <section id="player-panel" class="panel player-panel" aria-labelledby="player-title" hidden>
         <div class="section-heading">
           <div>
-            <p class="eyebrow">PLAYER</p>
-            <h2 id="player-title">视频播放</h2>
-            <p id="player-note" class="section-description">使用浏览器控件播放本机视频。</p>
+            <p class="eyebrow">TRANSCRIPT</p>
+            <h2 id="player-title">转写时间线</h2>
+            <p id="player-note" class="section-description">网页示例仅展示转写。</p>
           </div>
         </div>
-        <video id="video-player" controls playsinline preload="metadata">
-          您的浏览器不支持 HTML 视频播放。
-        </video>
+        <div id="transcript-list" class="results-list"></div>
+        <button type="button" class="button button-secondary" id="return-results">返回检索结果</button>
       </section>
 
       <section class="panel keywords-panel" aria-labelledby="keywords-title">

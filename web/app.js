@@ -20,6 +20,7 @@
   let pollEmptyChecks = 0;
   let pollErrors = 0;
   let playbackToken = 0;
+  let cleanupPlayback = () => {};
   let refreshFailureVisible = false;
 
   const STATUS_LABELS = Object.freeze({
@@ -382,6 +383,7 @@
       setMessage(byId('search-message'), '该检索结果缺少视频编号，无法打开视频。', 'error');
       return;
     }
+    cleanupPlayback();
     const token = ++playbackToken;
     playerPanel.hidden = false;
     byId('player-title').textContent = fileName || `视频 ${videoId}`;
@@ -389,14 +391,13 @@
       ? '该片段无时间戳，视频从头播放。'
       : `正在定位到 ${formatTimestamp(startMs)}。`;
     videoPlayer.pause();
-    videoPlayer.src = `/api/videos/${encodeURIComponent(String(videoId))}/file`;
-    videoPlayer.load();
     playerPanel.scrollIntoView({ behavior: 'smooth', block: 'center' });
 
     let metadataHandled = false;
     const onMetadata = () => {
       if (token !== playbackToken || metadataHandled) return;
       metadataHandled = true;
+      videoPlayer.removeEventListener('loadedmetadata', onMetadata);
       if (startMs !== null) {
         const seconds = Number(startMs) / 1000;
         if (Number.isFinite(videoPlayer.duration) && seconds > videoPlayer.duration) {
@@ -415,8 +416,14 @@
     const onPlayerError = () => {
       if (token === playbackToken) byId('player-note').textContent = '无法读取该视频文件；请确认索引记录和本地文件仍可用。';
     };
+    cleanupPlayback = () => {
+      videoPlayer.removeEventListener('loadedmetadata', onMetadata);
+      videoPlayer.removeEventListener('error', onPlayerError);
+    };
     videoPlayer.addEventListener('loadedmetadata', onMetadata, { once: true });
     videoPlayer.addEventListener('error', onPlayerError, { once: true });
+    videoPlayer.src = `/api/videos/${encodeURIComponent(String(videoId))}/file`;
+    videoPlayer.load();
     if (videoPlayer.readyState >= 1) onMetadata();
   }
 
